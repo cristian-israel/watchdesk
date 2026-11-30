@@ -16,7 +16,8 @@ export const LOGIN_RE = new RegExp(
 export const KEY_MAX = 128
 export const KEY_MIN_CREATE = 8
 export const KEY_MIN_LOGIN = 4
-export const WS_MAX_PAYLOAD = 256 * 1024
+export const WS_MAX_PAYLOAD = 1024 * 1024
+export const CHAT_IMAGE_MAX_LEN = 700_000
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const AUTH_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const DEVICE_TTL_SEC = 365 * 24 * 60 * 60
@@ -258,4 +259,33 @@ export function normalizeJoinMode(value: unknown): 'open' | 'ask' {
 
 export function plainError(message: string, status = 400) {
   return { statusCode: status, message }
+}
+
+export type ChatReplyRef = {
+  id: number
+  authorName: string
+  body: string
+  hasImage: boolean
+}
+
+const CHAT_IMAGE_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/
+
+export function sanitizeChatImage(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  if (value.length < 32 || value.length > CHAT_IMAGE_MAX_LEN) return null
+  if (!CHAT_IMAGE_RE.test(value)) return null
+  return value
+}
+
+export function sanitizeReplyTo(value: unknown): ChatReplyRef | null {
+  if (!value || typeof value !== 'object') return null
+  const obj = value as Record<string, unknown>
+  const id = Number(obj.id)
+  if (!Number.isSafeInteger(id) || id === 0) return null
+  const authorName = String(obj.authorName || '').trim().slice(0, 80)
+  if (!authorName) return null
+  const body = String(obj.body || '').trim().slice(0, 200)
+  const hasImage = Boolean(obj.hasImage)
+  if (!body && !hasImage) return null
+  return { id, authorName, body, hasImage }
 }

@@ -11,6 +11,8 @@ import {
   iceServers as buildIceServers,
   originAllowed,
   parseCookies,
+  sanitizeChatImage,
+  sanitizeReplyTo,
 } from '../common/http-util'
 import { RoomsService } from '../rooms/rooms.service'
 import { SessionsService } from '../sessions/sessions.service'
@@ -344,7 +346,29 @@ export class SignalService {
         const body = String(msg.body || '')
           .trim()
           .slice(0, CHAT_MAX)
-        if (!body) return
+        const imageData = sanitizeChatImage(msg.imageData)
+        const replyTo = sanitizeReplyTo(msg.replyTo)
+        if (!body && !imageData) return
+
+        // Prints são efêmeros: trafegam só em memória via WS, sem gravar no banco.
+        if (imageData) {
+          const ephemeralId = -(Date.now() * 1000 + Math.floor(Math.random() * 1000))
+          broadcastRoom(room, {
+            type: 'chat',
+            message: {
+              id: ephemeralId,
+              authorName: client.displayName,
+              authorDeviceId: client.deviceId || '',
+              role: client.role,
+              body,
+              imageData,
+              replyTo,
+              createdAt: new Date().toISOString(),
+            },
+          })
+          return
+        }
+
         try {
           const saved = await this.sessions.insertChat(
             room.roomDbId,
@@ -352,6 +376,7 @@ export class SignalService {
             client.role,
             body,
             client.deviceId,
+            replyTo,
           )
           broadcastRoom(room, { type: 'chat', message: saved })
         } catch (e) {

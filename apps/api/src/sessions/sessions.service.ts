@@ -6,6 +6,7 @@ import {
   SESSION_TTL_MS,
   normalizeJoinMode,
   viewerLinks,
+  type ChatReplyRef,
 } from '../common/http-util'
 import { DatabaseService } from '../database/database.service'
 
@@ -122,7 +123,10 @@ export class SessionsService {
 
   async loadChat(roomId: number) {
     const [rows] = await this.db.query<RowDataPacket[]>(
-      `SELECT id, author_name AS authorName, device_id AS authorDeviceId, role, body, created_at AS createdAt
+      `SELECT id, author_name AS authorName, device_id AS authorDeviceId, role, body,
+              reply_to_id AS replyToId, reply_author AS replyAuthor,
+              reply_body AS replyBody, reply_has_image AS replyHasImage,
+              created_at AS createdAt
        FROM chat_messages WHERE room_id = ? ORDER BY id DESC LIMIT ?`,
       [roomId, CHAT_HISTORY],
     )
@@ -132,6 +136,15 @@ export class SessionsService {
       authorDeviceId: r.authorDeviceId || '',
       role: r.role,
       body: r.body,
+      replyTo:
+        r.replyToId != null && r.replyAuthor
+          ? {
+              id: Number(r.replyToId),
+              authorName: String(r.replyAuthor),
+              body: String(r.replyBody || ''),
+              hasImage: Boolean(r.replyHasImage),
+            }
+          : null,
       createdAt:
         r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
     }))
@@ -143,10 +156,23 @@ export class SessionsService {
     role: string,
     body: string,
     deviceId?: string,
+    replyTo?: ChatReplyRef | null,
   ) {
     const [result] = await this.db.getPool().query<ResultSetHeader>(
-      'INSERT INTO chat_messages (room_id, author_name, role, body, device_id) VALUES (?, ?, ?, ?, ?)',
-      [roomId, authorName, role, body, deviceId || null],
+      `INSERT INTO chat_messages
+         (room_id, author_name, role, body, device_id, reply_to_id, reply_author, reply_body, reply_has_image)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        roomId,
+        authorName,
+        role,
+        body,
+        deviceId || null,
+        replyTo?.id ?? null,
+        replyTo?.authorName ?? null,
+        replyTo?.body ?? null,
+        replyTo?.hasImage ? 1 : 0,
+      ],
     )
     return {
       id: result.insertId,
@@ -154,6 +180,7 @@ export class SessionsService {
       authorDeviceId: deviceId || '',
       role,
       body,
+      replyTo: replyTo || null,
       createdAt: new Date().toISOString(),
     }
   }

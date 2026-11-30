@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Maximize2 } from 'lucide-react'
+import { Camera, Maximize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -16,10 +16,12 @@ function StageVideo({
   item,
   large,
   className,
+  onCapture,
 }: {
   item: StageItem
   large?: boolean
   className?: string
+  onCapture?: (dataUrl: string) => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -92,19 +94,44 @@ function StageVideo({
         ) : null}
       </div>
       {large ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="absolute top-2 right-2 h-7 gap-1 rounded-full bg-black/55 px-2.5 text-xs text-white hover:bg-black/70"
-          onClick={() => {
-            const el = videoRef.current
-            if (el) void el.requestFullscreen?.()
-          }}
-        >
-          <Maximize2 className="size-3" />
-          Tela cheia
-        </Button>
+        <div className="absolute top-2 right-2 flex items-center gap-1.5">
+          {onCapture ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="h-7 gap-1 rounded-full bg-black/55 px-2.5 text-xs text-white hover:bg-black/70"
+              onClick={() => {
+                const el = videoRef.current
+                if (!el || !el.videoWidth || !el.videoHeight) return
+                const c = document.createElement('canvas')
+                c.width = el.videoWidth
+                c.height = el.videoHeight
+                const ctx = c.getContext('2d')
+                if (!ctx) return
+                ctx.drawImage(el, 0, 0, c.width, c.height)
+                onCapture(c.toDataURL('image/png'))
+              }}
+              title="Tirar print desta tela e enviar no chat"
+            >
+              <Camera className="size-3" />
+              Print
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="h-7 gap-1 rounded-full bg-black/55 px-2.5 text-xs text-white hover:bg-black/70"
+            onClick={() => {
+              const el = videoRef.current
+              if (el) void el.requestFullscreen?.()
+            }}
+          >
+            <Maximize2 className="size-3" />
+            Tela cheia
+          </Button>
+        </div>
       ) : null}
     </div>
   )
@@ -114,9 +141,10 @@ type Props = {
   items: StageItem[]
   empty?: ReactNode
   className?: string
+  onCapture?: (dataUrl: string) => void
 }
 
-export function StageBoard({ items, empty, className }: Props) {
+export function StageBoard({ items, empty, className, onCapture }: Props) {
   const [focusSlot, setFocusSlot] = useState<number | null>(null)
 
   useEffect(() => {
@@ -142,6 +170,7 @@ export function StageBoard({ items, empty, className }: Props) {
         <StageVideo
           item={focused}
           large
+          onCapture={onCapture}
           className="h-full w-full rounded-2xl ring-1 ring-white/10"
         />
       </div>

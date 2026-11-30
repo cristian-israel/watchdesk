@@ -21,6 +21,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useActionDialog } from '@/actions/action-dialog'
 import { AudioSettingsPanel } from '@/components/audio-settings-panel'
 import { ControlButton, IslandDivider } from '@/components/control-button'
+import { PrintEditorDialog } from '@/components/print-editor-dialog'
 import { RoomChat } from '@/components/room-chat'
 import { RoomExpiryCountdown } from '@/components/room-expiry'
 import { StageBoard, type StageItem } from '@/components/stage-board'
@@ -125,6 +126,7 @@ export function SalaPage() {
   const [speakingIds, setSpeakingIds] = useState<string[]>([])
   const [selfPeerId, setSelfPeerId] = useState('')
   const [roster, setRoster] = useState<RosterMember[]>([])
+  const [printDraft, setPrintDraft] = useState<string | null>(null)
   const [canShareScreen, setCanShareScreen] = useState(false)
   const [localSharing, setLocalSharing] = useState(false)
   const [locals, setLocals] = useState<Map<number, MediaStream>>(() => new Map())
@@ -801,6 +803,7 @@ export function SalaPage() {
           <div className="absolute inset-0 pt-14 pb-24 sm:pb-28">
             <StageBoard
               items={stageItems}
+              onCapture={(dataUrl) => setPrintDraft(dataUrl)}
               empty={
                 <div className="flex flex-col items-center justify-center gap-2 px-6 text-center">
                   <MonitorUp className="size-10 text-white/25" />
@@ -1011,7 +1014,11 @@ export function SalaPage() {
                     items={chatFeed}
                     selfName={selfName}
                     selfDeviceId={deviceId}
-                    onSend={(body) => sendRef.current({ type: 'chat', body })}
+                    members={roster}
+                    onPasteImage={(dataUrl) => setPrintDraft(dataUrl)}
+                    onSend={({ body, replyTo }) =>
+                      sendRef.current({ type: 'chat', body, replyTo })
+                    }
                   />
                 </div>
               ) : null}
@@ -1027,6 +1034,15 @@ export function SalaPage() {
           </>
         ) : null}
       </div>
+
+      <PrintEditorDialog
+        imageSrc={printDraft}
+        onClose={() => setPrintDraft(null)}
+        onSend={({ body, imageData }) => {
+          sendRef.current({ type: 'chat', body, imageData })
+          setSide('chat')
+        }}
+      />
     </div>
   )
 }

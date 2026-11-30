@@ -28,6 +28,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useActionDialog } from '@/actions/action-dialog'
 import { AudioSettingsPanel } from '@/components/audio-settings-panel'
 import { ControlButton, IslandDivider } from '@/components/control-button'
+import { PrintEditorDialog } from '@/components/print-editor-dialog'
 import { RoomChat } from '@/components/room-chat'
 import { StageBoard, type StageItem } from '@/components/stage-board'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -109,6 +110,7 @@ export function HostPage() {
   const [denied, setDenied] = useState('')
   const [shares, setShares] = useState<Map<number, ShareEntry>>(new Map())
   const [roster, setRoster] = useState<RosterMember[]>([])
+  const [printDraft, setPrintDraft] = useState<string | null>(null)
   const [pending, setPending] = useState<PendingMember[]>([])
   const [chatFeed, setChatFeed] = useState<ChatFeedItem[]>([])
   const [active, setActive] = useState(true)
@@ -770,6 +772,7 @@ export function HostPage() {
           <div className="absolute inset-0 pt-14 pb-24 sm:pb-28">
             <StageBoard
               items={stageItems}
+              onCapture={(dataUrl) => setPrintDraft(dataUrl)}
               empty={
                 <div className="flex flex-col items-center justify-center gap-2 px-6 text-center">
                   <MonitorUp className="size-10 text-white/25" />
@@ -1179,7 +1182,11 @@ export function HostPage() {
                     items={chatFeed}
                     selfName={hostName}
                     selfDeviceId={deviceId}
-                    onSend={(body) => sendRef.current({ type: 'chat', body })}
+                    members={roster}
+                    onPasteImage={(dataUrl) => setPrintDraft(dataUrl)}
+                    onSend={({ body, replyTo }) =>
+                      sendRef.current({ type: 'chat', body, replyTo })
+                    }
                   />
                 </div>
               ) : null}
@@ -1302,6 +1309,15 @@ export function HostPage() {
           </>
         ) : null}
       </div>
+
+      <PrintEditorDialog
+        imageSrc={printDraft}
+        onClose={() => setPrintDraft(null)}
+        onSend={({ body, imageData }) => {
+          sendRef.current({ type: 'chat', body, imageData })
+          setSide('chat')
+        }}
+      />
     </div>
   )
 }

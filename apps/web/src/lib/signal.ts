@@ -1,9 +1,18 @@
+export type ChatReplyRef = {
+  id: number
+  authorName: string
+  body: string
+  hasImage: boolean
+}
+
 export type ChatMessage = {
   id: number
   authorName: string
   authorDeviceId?: string
   role: 'host' | 'viewer'
   body: string
+  imageData?: string
+  replyTo?: ChatReplyRef | null
   createdAt: string
 }
 
@@ -100,7 +109,7 @@ export type SignalOutbound =
   | { type: 'voice_mute'; peerId: string; muted: boolean }
   | { type: 'screen_allow'; peerId: string; allow: boolean }
   | { type: 'kick'; peerId: string }
-  | { type: 'chat'; body: string }
+  | { type: 'chat'; body: string; imageData?: string; replyTo?: ChatReplyRef | null }
   | { type: 'admit'; peerId: string; accept: boolean }
 
 function wsUrl() {
