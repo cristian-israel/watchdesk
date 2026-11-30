@@ -163,12 +163,12 @@ function renderBodyWithMentions(
         key={i}
         className={cn(
           'rounded px-1 py-0.5 font-semibold',
-          isSelf
-            ? mine
-              ? 'bg-white/25 text-white'
-              : 'bg-primary/20 text-primary'
-            : mine
-              ? 'bg-white/15 text-white'
+          mine
+            ? isSelf
+              ? 'bg-primary-foreground/20 text-primary-foreground'
+              : 'bg-primary-foreground/12 text-primary-foreground'
+            : isSelf
+              ? 'bg-primary/20 text-primary'
               : 'bg-foreground/10 text-foreground',
         )}
       >
@@ -430,7 +430,7 @@ export function RoomChat({
                                               className={cn(
                                                 'block w-full rounded-md border-l-2 px-2 py-1 text-left text-xs transition-colors',
                                                 run.mine
-                                                  ? 'border-white/70 bg-black/20 text-white/90 hover:bg-black/30'
+                                                  ? 'border-primary-foreground/50 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/15'
                                                   : 'border-primary bg-background/60 text-muted-foreground hover:bg-background/90',
                                               )}
                                             >
