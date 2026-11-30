@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import {
   apiOrThrow,
   formatRemaining,
+  roomExtendInfo,
   roomProgress,
   type DeviceRoom,
   type SessionInfo,
@@ -25,16 +26,35 @@ export function SalasPage() {
   const [voiceEnabled, setVoiceEnabled] = useState(true)
   const [ttlMinutes, setTtlMinutes] = useState(10)
   const [tick, setTick] = useState(0)
+  const [adminRooms, setAdminRooms] = useState<DeviceRoom[]>([])
   const [history, setHistory] = useState<DeviceRoom[]>([])
 
+  const otherActiveRooms = user ? adminRooms.filter((r) => r.ownerId !== user.id) : []
+
   useEffect(() => {
-    if (!rooms.length) return
+    if (!rooms.length && !otherActiveRooms.length) return
     const id = window.setInterval(() => setTick((n) => n + 1), 1000)
     return () => window.clearInterval(id)
-  }, [rooms.length])
+  }, [rooms.length, otherActiveRooms.length])
+
+  async function loadAdminRooms() {
+    if (user?.role !== 'admin') {
+      setAdminRooms([])
+      setHistory([])
+      return
+    }
+    try {
+      const data = await apiOrThrow<{ rooms: DeviceRoom[]; history: DeviceRoom[] }>('/api/rooms')
+      setAdminRooms(data.rooms || [])
+      setHistory(data.history || [])
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     if (user?.role !== 'admin') {
+      setAdminRooms([])
       setHistory([])
       return
     }
@@ -42,7 +62,10 @@ export function SalasPage() {
     void (async () => {
       try {
         const data = await apiOrThrow<{ rooms: DeviceRoom[]; history: DeviceRoom[] }>('/api/rooms')
-        if (!cancelled) setHistory(data.history || [])
+        if (!cancelled) {
+          setAdminRooms(data.rooms || [])
+          setHistory(data.history || [])
+        }
       } catch {
         /* ignore */
       }
@@ -85,16 +108,18 @@ export function SalasPage() {
         body: '{}',
       })
       await refresh()
+      await loadAdminRooms()
     })
   }
 
-  async function estender(slug: string) {
+  async function estender(slug: string, minutes = 30) {
     await action.run({ pending: 'Estendendo…', success: 'Tempo atualizado' }, async () => {
       await apiOrThrow(`/api/rooms/${encodeURIComponent(slug)}/extend`, {
         method: 'POST',
-        body: JSON.stringify({ minutes: 30 }),
+        body: JSON.stringify({ minutes }),
       })
       await refresh()
+      await loadAdminRooms()
     })
   }
 
@@ -188,6 +213,7 @@ export function SalasPage() {
                 {rooms.map((room) => {
                   const convite = viewerInviteUrl(room.slug)
                   const prog = roomProgress(room)
+                  const ext = roomExtendInfo(room)
                   void tick
                   return (
                     <li
@@ -216,10 +242,10 @@ export function SalasPage() {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={action.busy || prog.remainingMs <= 0}
-                            onClick={() => void estender(room.slug)}
+                            disabled={action.busy || prog.remainingMs <= 0 || ext.atCap}
+                            onClick={() => void estender(room.slug, ext.addMinutes)}
                           >
-                            +30 min
+                            {ext.atCap ? 'Limite 24h' : `+${ext.addMinutes} min`}
                           </Button>
                           <Button
                             type="button"
@@ -266,6 +292,115 @@ export function SalasPage() {
           </CardContent>
         </Card>
 
+        {user.role === 'admin' ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Outras salas ativas (admin)</CardTitle>
+              <CardDescription>
+                Salas em andamento criadas por outros usuários.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!otherActiveRooms.length ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma sala ativa de outros usuários no momento.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {otherActiveRooms.map((room) => {
+                    const convite = viewerInviteUrl(room.slug)
+                    const prog = roomProgress(room)
+                    const ext = roomExtendInfo(room)
+                    void tick
+                    return (
+                      <li
+                        key={room.slug}
+                        className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-medium">
+                              {room.slug}
+                              {room.creatorName ? (
+                                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                  por {room.creatorName}
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {room.joinMode === 'open' ? 'pública' : 'com aceite'}
+                              {room.voiceEnabled ? ' · voz' : ''} · cap. {room.capacity} ·{' '}
+                              {formatRemaining(prog.remainingMs)}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={action.busy}
+                              onClick={() => navigate(`/s/${encodeURIComponent(room.slug)}`)}
+                            >
+                              Entrar
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={action.busy}
+                              onClick={() => void entrarComoControlador(room.slug)}
+                            >
+                              Controlar
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={action.busy || prog.remainingMs <= 0 || ext.atCap}
+                              onClick={() => void estender(room.slug, ext.addMinutes)}
+                            >
+                              {ext.atCap ? 'Limite 24h' : `+${ext.addMinutes} min`}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              disabled={action.busy}
+                              onClick={() => void encerrar(room.slug)}
+                            >
+                              Encerrar
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full bg-primary transition-[width]"
+                            style={{ width: `${prog.pct}%` }}
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            readOnly
+                            value={convite}
+                            className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 font-mono text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void copiar(convite)}
+                          >
+                            Copiar
+                          </Button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+
         {user.role === 'admin' && history.length ? (
           <Card>
             <CardHeader>
@@ -276,7 +411,8 @@ export function SalasPage() {
               <ul className="flex flex-col gap-2 text-sm">
                 {history.slice(0, 40).map((room) => (
                   <li key={`${room.slug}-${room.createdAt}`} className="text-muted-foreground">
-                    <span className="font-medium text-foreground">{room.slug}</span> · {room.status}
+                    <span className="font-medium text-foreground">{room.slug}</span>
+                    {room.creatorName ? ` (${room.creatorName})` : ''} · {room.status}
                   </li>
                 ))}
               </ul>

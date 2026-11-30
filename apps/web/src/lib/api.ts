@@ -67,6 +67,8 @@ export type DeviceRoom = {
   slug: string
   active: boolean
   status: RoomStatus
+  creatorName?: string
+  ownerId?: number | null
   maxViewers: number
   capacity: number
   joinMode: JoinMode
@@ -114,6 +116,26 @@ export function roomProgress(room: Pick<DeviceRoom, 'createdAt' | 'expiresAt'>) 
   const remainingMs = Math.max(0, end - now)
   const pct = Math.min(100, Math.max(0, (remainingMs / totalMs) * 100))
   return { pct, remainingMs, totalMs }
+}
+
+export const ROOM_MAX_TTL_MS = 24 * 60 * 60 * 1000
+
+export function roomExtendInfo(
+  room: { createdAt?: string | null; expiresAt?: string | null },
+  stepMinutes = 30,
+) {
+  if (!room.createdAt || !room.expiresAt) {
+    return { canExtend: true, addMinutes: stepMinutes, atCap: false }
+  }
+  const hardCap = new Date(room.createdAt).getTime() + ROOM_MAX_TTL_MS
+  const exp = new Date(room.expiresAt).getTime()
+  const remainingCapMs = Math.max(0, hardCap - exp)
+  if (remainingCapMs <= 0) {
+    return { canExtend: false, addMinutes: 0, atCap: true }
+  }
+  const maxAddMinutes = Math.ceil(remainingCapMs / 60_000)
+  const addMinutes = Math.min(stepMinutes, maxAddMinutes)
+  return { canExtend: true, addMinutes, atCap: false }
 }
 
 export function formatRemaining(ms: number) {

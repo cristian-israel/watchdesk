@@ -248,9 +248,16 @@ export class RoomsController {
     @Body() body: { minutes?: number },
   ) {
     const user = await this.auth.userFromRequest(req)
-    if (!user) throw new HttpException('Faça login.', 401)
+    const cookies = parseCookies(req)
+    const session = await this.sessions.get(cookies.wd_session)
+    const isController = Boolean(session && session.slug === slug && session.role === 'host')
+    if (!user && !isController) {
+      throw new HttpException('Sem permissão para estender o tempo.', 401)
+    }
     await this.rooms.expireDueRooms()
-    const result = await this.rooms.extendRoom(user, slug, body?.minutes)
+    const result = await this.rooms.extendRoom(user, slug, body?.minutes, {
+      allowController: isController,
+    })
     if ('notFound' in result) throw new HttpException('Sala não encontrada.', 404)
     if ('notActive' in result) throw new HttpException('Sala inativa.', 409)
     if ('forbidden' in result) throw new HttpException('Sem permissão.', 403)

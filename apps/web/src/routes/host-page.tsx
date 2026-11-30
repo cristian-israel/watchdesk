@@ -126,6 +126,8 @@ export function HostPage() {
   const [remotes, setRemotes] = useState<Map<number, RemoteShare>>(() => new Map())
   const [linkCopied, setLinkCopied] = useState(false)
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
+  const [createdAt, setCreatedAt] = useState<string | null>(null)
+  const [extending, setExtending] = useState(false)
   const [side, setSide] = useState<SidePanel>('closed')
   const [sideWidth, setSideWidth] = useState(readSideWidth)
 
@@ -221,6 +223,26 @@ export function HostPage() {
     voiceRef.current?.setMembers(members.map((m) => m.peerId))
   }
 
+  async function estenderTempo(minutes = 30) {
+    if (extending) return
+    setExtending(true)
+    try {
+      const res = await apiOrThrow<{ ok: boolean; room?: { expiresAt?: string | null } }>(
+        `/api/rooms/${encodeURIComponent(room)}/extend`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ minutes }),
+        },
+      )
+      if (res.room?.expiresAt !== undefined) setExpiresAt(res.room.expiresAt)
+      toast.success(`Tempo da sala estendido em +${minutes} min`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível estender o tempo.')
+    } finally {
+      setExtending(false)
+    }
+  }
+
   function openFromSession(data: SessionInfo) {
     setDisplayName(data.displayName)
     setActive(data.active)
@@ -229,6 +251,7 @@ export function HostPage() {
     setJoinMode(data.joinMode || 'ask')
     setVoiceEnabled(Boolean(data.voiceEnabled))
     setExpiresAt(data.expiresAt || data.roomSummary?.expiresAt || null)
+    setCreatedAt(data.createdAt || data.roomSummary?.createdAt || null)
     setDenied('')
     panelRef.current = true
     setPanel(true)
@@ -703,7 +726,12 @@ export function HostPage() {
             <span className="hidden text-xs text-muted-foreground sm:inline">
               {active ? 'Ao vivo' : 'Pausada'}
             </span>
-            <RoomExpiryCountdown expiresAt={expiresAt} />
+            <RoomExpiryCountdown
+              expiresAt={expiresAt}
+              createdAt={createdAt || owned?.createdAt}
+              onExtend={(minutes) => void estenderTempo(minutes)}
+              extending={extending}
+            />
           </div>
           <p className="truncate text-xs text-muted-foreground">
             {hostName} · {viewers.length + 1}/{maxViewers + 1}

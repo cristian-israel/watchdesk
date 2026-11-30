@@ -65,6 +65,8 @@ export class RoomsService {
       slug: row.slug,
       active: row.status === 'active',
       status: row.status,
+      creatorName: row.creator_name || '',
+      ownerId: row.user_id ?? null,
       maxViewers: row.max_viewers,
       capacity,
       joinMode: normalizeJoinMode(row.join_mode),
@@ -295,11 +297,17 @@ export class RoomsService {
     return { ok: true as const }
   }
 
-  async extendRoom(actor: UserRow, slug: string, addMinutesRaw: unknown) {
+  async extendRoom(
+    actor: UserRow | null,
+    slug: string,
+    addMinutesRaw: unknown,
+    opts?: { allowController?: boolean },
+  ) {
     const row = await this.findBySlug(slug)
     if (!row) return { notFound: true as const }
     if (row.status !== 'active') return { notActive: true as const }
-    if (actor.role !== 'admin' && row.user_id !== actor.id) {
+    const isOwnerOrAdmin = Boolean(actor && (actor.role === 'admin' || row.user_id === actor.id))
+    if (!opts?.allowController && !isOwnerOrAdmin) {
       return { forbidden: true as const }
     }
 
@@ -392,7 +400,7 @@ export class RoomsService {
     opts: { user: UserRow | null; deviceId: string; password?: string },
   ): { ok: true } | { ok: false; reason: 'unauthorized' | 'inactive' } {
     if (!this.isRoomJoinable(row)) return { ok: false, reason: 'inactive' }
-    if (opts.user && row.user_id === opts.user.id) return { ok: true }
+    if (opts.user && (opts.user.role === 'admin' || row.user_id === opts.user.id)) return { ok: true }
     if (
       row.designated_device_id &&
       row.designated_device_id === opts.deviceId &&
