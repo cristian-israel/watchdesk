@@ -67,10 +67,15 @@ export async function listAudioDevices(): Promise<{
   return { inputs, outputs }
 }
 
-/** Libera labels dos dispositivos (precisa de permissão de mic uma vez). */
+/** Libera labels dos dispositivos (só pede mic se ainda não houver labels). */
 export async function unlockAudioDeviceLabels() {
   if (!navigator.mediaDevices?.getUserMedia) return
   try {
+    if (navigator.mediaDevices.enumerateDevices) {
+      const existing = await navigator.mediaDevices.enumerateDevices()
+      const hasLabels = existing.some((d) => d.kind === 'audioinput' && Boolean(d.label))
+      if (hasLabels) return
+    }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
     for (const t of stream.getTracks()) t.stop()
   } catch {

@@ -44,6 +44,7 @@ import { useProfile } from '@/shell/profile'
 import { useImmersive } from '@/shell/shell-mode'
 import { useSignal } from '@/lib/use-signal'
 import { MAX_SLOTS, ScreenShareSession, normalizeSlots } from '@/lib/screen-share'
+import { readAudioOutputId } from '@/lib/media-devices'
 import { VoiceMesh, voiceMeshSupportsDevices } from '@/lib/voice-mesh'
 import type { RosterMember, SignalInbound, SignalOutbound, SlotInfo } from '@/lib/signal'
 
@@ -133,6 +134,7 @@ export function SalaPage() {
   const [remotes, setRemotes] = useState<Map<number, RemoteShare>>(() => new Map())
   const [side, setSide] = useState<SidePanel>('closed')
   const [sideWidth, setSideWidth] = useState(readSideWidth)
+  const [audioOutputId, setAudioOutputId] = useState(() => readAudioOutputId())
   const watching = active && !admitPending
   useImmersive(watching)
 
@@ -564,7 +566,11 @@ export function SalaPage() {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 30 },
-        audio: true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
       })
       await screenRef.current!.publish(stream)
       syncLocalShares()
@@ -803,6 +809,7 @@ export function SalaPage() {
           <div className="absolute inset-0 pt-14 pb-24 sm:pb-28">
             <StageBoard
               items={stageItems}
+              outputDeviceId={audioOutputId}
               onCapture={(dataUrl) => setPrintDraft(dataUrl)}
               empty={
                 <div className="flex flex-col items-center justify-center gap-2 px-6 text-center">
@@ -1027,6 +1034,7 @@ export function SalaPage() {
                 <AudioSettingsPanel
                   voice={voiceRef.current}
                   voiceEnabled={voiceEnabled}
+                  onOutputChange={setAudioOutputId}
                   onError={(message) => action.fail(message)}
                 />
               ) : null}

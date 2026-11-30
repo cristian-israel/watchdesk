@@ -15,6 +15,7 @@ type SubLink = {
   pc: RTCPeerConnection
   from: string
   slot: number
+  stream: MediaStream
 }
 
 export type ScreenShareOptions = {
@@ -35,6 +36,7 @@ export type ScreenShareOptions = {
 export class ScreenShareSession {
   private pubs = new Map<string, PubLink>()
   private subs = new Map<string, SubLink>()
+  private pendingIce = new Map<string, RTCIceCandidateInit[]>()
   private localShares = new Map<number, MediaStream>()
   private remoteSlots = new Map<number, SlotInfo>()
   private readonly opts: ScreenShareOptions
@@ -157,37 +159,36 @@ export class ScreenShareSession {
 
     const pc = await this.ensureSub(from, slot, info)
     await pc.setRemoteDescription({ type: 'offer', sdp })
+    await this.flushIce(peerKey(from, slot), pc)
     const answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
     this.opts.send({ type: 'answer', to: from, slot, sdp: answer.sdp || '' })
   }
 
   async handleAnswer(from: string, slot: number, sdp: string) {
-    const link = this.pubs.get(peerKey(from, slot))
+    const key = peerKey(from, slot)
+    const link = this.pubs.get(key)
     if (!link) return
     if (!link.pc.currentRemoteDescription) {
       await link.pc.setRemoteDescription({ type: 'answer', sdp })
+      await this.flushIce(key, link.pc)
     }
   }
 
   async handleIce(from: string, slot: number, candidate: RTCIceCandidateInit | null) {
     if (!candidate) return
-    const pub = this.pubs.get(peerKey(from, slot))
-    if (pub) {
-      try {
-        await pub.pc.addIceCandidate(candidate)
-      } catch {
-        /* race */
-      }
+    const key = peerKey(from, slot)
+    const link = this.pubs.get(key) ?? this.subs.get(key)
+    if (!link || !link.pc.remoteDescription) {
+      const q = this.pendingIce.get(key) || []
+      q.push(candidate)
+      this.pendingIce.set(key, q)
       return
     }
-    const sub = this.subs.get(peerKey(from, slot))
-    if (sub) {
-      try {
-        await sub.pc.addIceCandidate(candidate)
-      } catch {
-        /* race */
-      }
+    try {
+      await link.pc.addIceCandidate(candidate)
+    } catch {
+      /* race */
     }
   }
 
@@ -195,7 +196,21 @@ export class ScreenShareSession {
     this.stopAllLocal(false)
     for (const key of [...this.pubs.keys()]) this.closePub(key)
     for (const key of [...this.subs.keys()]) this.closeSub(key)
+    this.pendingIce.clear()
     this.remoteSlots.clear()
+  }
+
+  private async flushIce(key: string, pc: RTCPeerConnection) {
+    const q = this.pendingIce.get(key)
+    if (!q?.length || !pc.remoteDescription) return
+    this.pendingIce.delete(key)
+    for (const candidate of q) {
+      try {
+        await pc.addIceCandidate(candidate)
+      } catch {
+        /* race */
+      }
+    }
   }
 
   private async offerSlotToAll(slot: number, stream: MediaStream) {
@@ -248,11 +263,21 @@ export class ScreenShareSession {
     if (link) return link.pc
 
     const pc = new RTCPeerConnection({ iceServers: this.opts.iceServers() })
-    this.subs.set(key, { pc, from, slot })
+    const linkEntry: SubLink = { pc, from, slot, stream: new MediaStream() }
+    this.subs.set(key, linkEntry)
 
     pc.ontrack = (e) => {
-      const stream = e.streams[0] || new MediaStream([e.track])
-      this.opts.onRemoteStream(info, stream)
+      const incoming = e.streams[0]
+      if (incoming) {
+        for (const t of incoming.getTracks()) {
+          if (!linkEntry.stream.getTracks().includes(t)) {
+            linkEntry.stream.addTrack(t)
+          }
+        }
+      } else if (!linkEntry.stream.getTracks().includes(e.track)) {
+        linkEntry.stream.addTrack(e.track)
+      }
+      this.opts.onRemoteStream(info, linkEntry.stream)
     }
     pc.onicecandidate = (ev) => {
       this.opts.send({
@@ -272,6 +297,7 @@ export class ScreenShareSession {
     const link = this.pubs.get(key)
     if (!link) return
     this.pubs.delete(key)
+    this.pendingIce.delete(key)
     try {
       link.pc.close()
     } catch {
@@ -283,6 +309,7 @@ export class ScreenShareSession {
     const link = this.subs.get(key)
     if (!link) return
     this.subs.delete(key)
+    this.pendingIce.delete(key)
     try {
       link.pc.close()
     } catch {

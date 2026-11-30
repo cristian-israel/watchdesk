@@ -513,9 +513,13 @@ export class VoiceMesh {
     if (track) track.enabled = !this.muted && !this.forceMuted
   }
 
-  private audioConstraints(): MediaTrackConstraints | true {
-    if (!this.inputDeviceId) return true
-    return { deviceId: { exact: this.inputDeviceId } }
+  private audioConstraints(): MediaTrackConstraints {
+    return {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      ...(this.inputDeviceId ? { deviceId: { exact: this.inputDeviceId } } : {}),
+    }
   }
 
   private async acquireMicStream() {
@@ -528,28 +532,78 @@ export class VoiceMesh {
         video: false,
       })
     } catch (err) {
-      // deviceId sumiu / inválido — cai no default
+      // deviceId sumiu / inválido — cai no default mantendo AEC/NS/AGC
       if (this.inputDeviceId) {
         this.inputDeviceId = ''
-        return navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+        return navigator.mediaDevices.getUserMedia({
+          audio: this.audioConstraints(),
+          video: false,
+        })
       }
       throw err
     }
   }
 
+  private watchLocalTrackEnded(track: MediaStreamTrack) {
+    if (typeof track.addEventListener !== 'function') return
+    track.addEventListener(
+      'ended',
+      () => {
+        if (!this.enabled) return
+        if (this.localStream?.getAudioTracks()[0] !== track) return
+        void this.replaceLocalStream().catch(() => {
+          /* mic desconectado sem substituto disponível */
+        })
+      },
+      { once: true },
+    )
+  }
+
+  private async attachTrackToPeer(pc: RTCPeerConnection, track: MediaStreamTrack, stream: MediaStream) {
+    const senders = pc.getSenders()
+    if (senders.some((s) => s.track === track)) return
+    const audioSender =
+      senders.find((s) => s.track?.kind === 'audio') ||
+      (typeof pc.getTransceivers === 'function'
+        ? pc.getTransceivers().find((tr) => tr.receiver?.track?.kind === 'audio' || tr.sender?.track === null)
+            ?.sender
+        : undefined)
+    if (audioSender && typeof audioSender.replaceTrack === 'function') {
+      try {
+        await audioSender.replaceTrack(track)
+        return
+      } catch {
+        /* fallback para addTrack */
+      }
+    }
+    try {
+      pc.addTrack(track, stream)
+    } catch {
+      /* ok */
+    }
+  }
+
   private async ensureLocalStream() {
-    if (this.localStream) return this.localStream
+    const existingTrack = this.localStream?.getAudioTracks()[0]
+    if (this.localStream && existingTrack && existingTrack.readyState !== 'ended') {
+      return this.localStream
+    }
+    if (this.localStream) {
+      for (const t of this.localStream.getTracks()) t.stop()
+      this.localStream = null
+    }
     const stream = await this.acquireMicStream()
     const track = stream.getAudioTracks()[0]
-    if (track) track.enabled = false
+    if (track) {
+      track.enabled = false
+      this.watchLocalTrackEnded(track)
+    }
     this.localStream = stream
     this.applyLocalTrackEnabled()
     this.attachLocalAnalyser(stream)
     for (const { pc } of this.peers.values()) {
       for (const t of stream.getTracks()) {
-        if (!pc.getSenders().some((s) => s.track === t)) {
-          pc.addTrack(t, stream)
-        }
+        await this.attachTrackToPeer(pc, t, stream)
       }
     }
     return stream
@@ -563,30 +617,14 @@ export class VoiceMesh {
       throw new Error('Microfone indisponível.')
     }
     newTrack.enabled = !this.muted && !this.forceMuted
+    this.watchLocalTrackEnded(newTrack)
 
     const prev = this.localStream
     this.localStream = stream
     this.attachLocalAnalyser(stream)
 
     for (const { pc } of this.peers.values()) {
-      const sender = pc.getSenders().find((s) => s.track?.kind === 'audio')
-      if (sender) {
-        try {
-          await sender.replaceTrack(newTrack)
-        } catch {
-          try {
-            pc.addTrack(newTrack, stream)
-          } catch {
-            /* ok */
-          }
-        }
-      } else {
-        try {
-          pc.addTrack(newTrack, stream)
-        } catch {
-          /* ok */
-        }
-      }
+      await this.attachTrackToPeer(pc, newTrack, stream)
     }
 
     if (prev) {
@@ -724,7 +762,14 @@ export class VoiceMesh {
           pc.addTrack(t, stream)
         }
       } catch {
-        /* mic permission — ainda recebe áudio remoto */
+        /* mic permission — pré-aloca transceiver sendrecv para receber e permitir replaceTrack depois */
+        if (typeof pc.addTransceiver === 'function') {
+          try {
+            pc.addTransceiver('audio', { direction: 'sendrecv' })
+          } catch {
+            /* ok */
+          }
+        }
       }
     }
 

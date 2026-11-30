@@ -51,6 +51,7 @@ import { viewerInviteUrl } from '@/lib/room'
 import { useProfile } from '@/shell/profile'
 import { useSignal } from '@/lib/use-signal'
 import { MAX_SLOTS, ScreenShareSession, normalizeSlots } from '@/lib/screen-share'
+import { readAudioOutputId } from '@/lib/media-devices'
 import { VoiceMesh, voiceMeshSupportsDevices } from '@/lib/voice-mesh'
 import {
   type PendingMember,
@@ -132,6 +133,7 @@ export function HostPage() {
   const [extending, setExtending] = useState(false)
   const [side, setSide] = useState<SidePanel>('closed')
   const [sideWidth, setSideWidth] = useState(readSideWidth)
+  const [audioOutputId, setAudioOutputId] = useState(() => readAudioOutputId())
 
   const sideRef = useRef(side)
   sideRef.current = side
@@ -472,7 +474,11 @@ export function HostPage() {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 30 },
-        audio: true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
       })
       const slot = await screenRef.current!.publish(stream)
       setShares((prev) => new Map(prev).set(slot, { stream, state: 'live' }))
@@ -713,7 +719,10 @@ export function HostPage() {
   const sideOpen = side !== 'closed'
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-background">
+    <div
+      className="relative flex h-full min-h-0 flex-col bg-background"
+      onPointerDownCapture={() => voiceRef.current?.resumePlayback()}
+    >
       {/* Top strip */}
       <header className="absolute inset-x-0 top-0 z-20 flex items-center gap-3 px-3 py-2.5 sm:px-4">
         <div className="min-w-0 rounded-md bg-background/80 px-2.5 py-1.5 backdrop-blur-sm">
@@ -772,6 +781,7 @@ export function HostPage() {
           <div className="absolute inset-0 pt-14 pb-24 sm:pb-28">
             <StageBoard
               items={stageItems}
+              outputDeviceId={audioOutputId}
               onCapture={(dataUrl) => setPrintDraft(dataUrl)}
               empty={
                 <div className="flex flex-col items-center justify-center gap-2 px-6 text-center">
@@ -1195,6 +1205,7 @@ export function HostPage() {
                 <AudioSettingsPanel
                   voice={voiceRef.current}
                   voiceEnabled={voiceEnabled}
+                  onOutputChange={setAudioOutputId}
                   onError={(message) => action.fail(message)}
                 />
               ) : null}

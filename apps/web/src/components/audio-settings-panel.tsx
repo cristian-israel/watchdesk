@@ -15,10 +15,11 @@ import { voiceMeshSupportsDevices, type VoiceMesh } from '@/lib/voice-mesh'
 type Props = {
   voice: VoiceMesh | null
   voiceEnabled: boolean
+  onOutputChange?: (deviceId: string) => void
   onError?: (message: string) => void
 }
 
-export function AudioSettingsPanel({ voice, voiceEnabled, onError }: Props) {
+export function AudioSettingsPanel({ voice, voiceEnabled, onOutputChange, onError }: Props) {
   const [inputs, setInputs] = useState<AudioDeviceOption[]>([])
   const [outputs, setOutputs] = useState<AudioDeviceOption[]>([])
   const [inputId, setInputId] = useState(() => readAudioInputId())
@@ -71,6 +72,7 @@ export function AudioSettingsPanel({ voice, voiceEnabled, onError }: Props) {
   async function changeOutput(next: string) {
     setOutputId(next)
     writeAudioOutputId(next)
+    onOutputChange?.(next)
     if (!voiceMeshSupportsDevices(voice) || !voice) {
       onError?.('Recarregue a página para aplicar a saída de áudio.')
       return
