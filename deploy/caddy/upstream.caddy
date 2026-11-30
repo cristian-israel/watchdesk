@@ -1,5 +1,8 @@
 # Preserva X-Forwarded-* do alias/túnel (senão o 2º hop sobrescreve Host=FRONTIER_ALIAS).
+# X-Real-IP = IP do browser (sticky / logs); não usar peer da VPS (.32).
 reverse_proxy api_blue:7030 {
+	trusted_proxies private_ranges
+	header_up X-Real-IP {client_ip}
 	header_up X-Forwarded-Host {http.request.header.X-Forwarded-Host}
 	header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
 }

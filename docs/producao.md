@@ -15,7 +15,7 @@ Empresa: PCs alcançam o servidor; sem exposição na internet.
 | URL do site | só no prod-hub (`alias/sites` ou túnel) — convites no front com `location.origin` |
 | `PUBLIC_HOST` | IP **LAN** do servidor (Coturn / ICE; peculiaridade WebRTC) |
 
-O alias reescreve `Host` para o `FRONTIER_ALIAS` e manda `X-Forwarded-Host` com o DNS; a API usa isso no WebSocket. Firewall: 80/443 e TURN só na interface LAN.
+O alias reescreve `Host` para o `FRONTIER_ALIAS`, manda `X-Forwarded-Host` com o DNS e `X-Real-IP` com o IP do browser; a API usa o Host no WebSocket e deve preferir **`X-Real-IP`** para sticky/cliente (não o peer da VPS). Firewall: 80/443 e TURN só na interface LAN.
 
 ## Modelo comum
 
