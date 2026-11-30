@@ -93,10 +93,10 @@ export function HomePage() {
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
             <div>
-              <CardTitle>Recentes</CardTitle>
-              <CardDescription>Últimas salas que você assistiu neste aparelho.</CardDescription>
+              <CardTitle>Último acesso</CardTitle>
+              <CardDescription>Última sala que você acessou neste aparelho.</CardDescription>
             </div>
-            {recent.length ? (
+            {recent[0] ? (
               <Button type="button" variant="outline" size="sm" onClick={() => void clearRecent()}>
                 Limpar
               </Button>
@@ -105,26 +105,20 @@ export function HomePage() {
           <CardContent>
             {recentLoading ? (
               <p className="text-sm text-muted-foreground">Carregando…</p>
-            ) : !recent.length ? (
-              <p className="text-sm text-muted-foreground">Nenhuma sala recente ainda.</p>
+            ) : !recent[0] ? (
+              <p className="text-sm text-muted-foreground">Nenhuma sala acessada ainda.</p>
             ) : (
-              <ul className="flex flex-col gap-2">
-                {recent.map((item) => (
-                  <li key={item.slug}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-left text-sm hover:bg-muted/70"
-                      onClick={() => openRecent(item)}
-                    >
-                      <span className="min-w-0 truncate font-medium">
-                        {item.label || item.slug}
-                        <span className="font-normal text-muted-foreground"> · {item.slug}</span>
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">Abrir</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-left text-sm hover:bg-muted/70"
+                onClick={() => openRecent(recent[0]!)}
+              >
+                <span className="min-w-0 truncate font-medium">
+                  {recent[0].label || recent[0].slug}
+                  <span className="font-normal text-muted-foreground"> · {recent[0].slug}</span>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">Abrir</span>
+              </button>
             )}
           </CardContent>
         </Card>

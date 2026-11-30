@@ -18,6 +18,18 @@ import { viewerInviteUrl } from '@/lib/room'
 import { Pagina } from '@/shell/pagina'
 import { useProfile } from '@/shell/profile'
 
+function formatShortDateTime(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
 export function SalasPage() {
   const navigate = useNavigate()
   const action = useActionDialog()
@@ -405,16 +417,36 @@ export function SalasPage() {
           <Card>
             <CardHeader>
               <CardTitle>Histórico (admin)</CardTitle>
-              <CardDescription>Salas expiradas ou encerradas.</CardDescription>
+              <CardDescription>
+                Salas expiradas ou encerradas ({history.length}).
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <ul className="flex flex-col gap-2 text-sm">
-                {history.slice(0, 40).map((room) => (
-                  <li key={`${room.slug}-${room.createdAt}`} className="text-muted-foreground">
-                    <span className="font-medium text-foreground">{room.slug}</span>
-                    {room.creatorName ? ` (${room.creatorName})` : ''} · {room.status}
-                  </li>
-                ))}
+              <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1 text-sm">
+                {history.slice(0, 60).map((room) => {
+                  const count = room.participantCount ?? 0
+                  const statusLabel = room.status === 'expired' ? 'expirada' : 'encerrada'
+                  return (
+                    <li
+                      key={`${room.slug}-${room.createdAt}`}
+                      className="flex flex-col gap-0.5 rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-muted-foreground"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          <span className="font-medium text-foreground">{room.slug}</span>
+                          {room.creatorName ? ` · ${room.creatorName}` : ''}
+                        </span>
+                        <span className="text-xs">
+                          {count} {count === 1 ? 'participante' : 'participantes'} · {statusLabel}
+                        </span>
+                      </div>
+                      <p className="text-xs">
+                        Início: {formatShortDateTime(room.createdAt)} · Fim:{' '}
+                        {formatShortDateTime(room.endedAt || room.expiresAt)}
+                      </p>
+                    </li>
+                  )
+                })}
               </ul>
             </CardContent>
           </Card>

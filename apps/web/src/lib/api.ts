@@ -76,6 +76,8 @@ export type DeviceRoom = {
   links: string[]
   createdAt: string
   expiresAt: string | null
+  endedAt?: string | null
+  participantCount?: number
   designatedDeviceId: string | null
   designatedDisplayName: string | null
   hasControllerPassword: boolean

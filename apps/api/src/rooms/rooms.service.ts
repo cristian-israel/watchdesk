@@ -37,6 +37,8 @@ export type RoomRow = RowDataPacket & {
   status: RoomStatus
   expires_at: Date | string | null
   created_at: Date | string
+  updated_at?: Date | string | null
+  participant_count?: number | string
   controller_password_hash: string | null
   designated_device_id: string | null
   designated_display_name: string | null
@@ -60,6 +62,12 @@ export class RoomsService {
       row.created_at instanceof Date
         ? row.created_at.toISOString()
         : new Date(row.created_at).toISOString()
+    const rawEnd = row.status !== 'active' ? row.updated_at || row.expires_at : null
+    const endedAt = rawEnd
+      ? rawEnd instanceof Date
+        ? rawEnd.toISOString()
+        : new Date(rawEnd).toISOString()
+      : null
     const capacity = row.max_viewers + 1
     return {
       slug: row.slug,
@@ -74,6 +82,10 @@ export class RoomsService {
       links: viewerLinks(row.slug),
       createdAt,
       expiresAt,
+      endedAt,
+      ...(row.participant_count !== undefined
+        ? { participantCount: Number(row.participant_count) || 0 }
+        : {}),
       designatedDeviceId: row.designated_device_id || null,
       designatedDisplayName: row.designated_display_name || null,
       hasControllerPassword: Boolean(row.controller_password_hash),
@@ -123,16 +135,18 @@ export class RoomsService {
   }
 
   async listAll(statuses?: RoomStatus[]): Promise<RoomRow[]> {
+    const countSubquery =
+      '(SELECT COUNT(DISTINCT COALESCE(s.device_id, s.id)) FROM sessions s WHERE s.room_id = r.id) AS participant_count'
     if (statuses?.length) {
       const ph = statuses.map(() => '?').join(',')
       const [rows] = await this.db.query<RoomRow[]>(
-        `SELECT * FROM rooms WHERE status IN (${ph}) ORDER BY created_at DESC LIMIT 200`,
+        `SELECT r.*, ${countSubquery} FROM rooms r WHERE r.status IN (${ph}) ORDER BY r.created_at DESC LIMIT 200`,
         [...statuses],
       )
       return rows
     }
     const [rows] = await this.db.query<RoomRow[]>(
-      `SELECT * FROM rooms ORDER BY created_at DESC LIMIT 200`,
+      `SELECT r.*, ${countSubquery} FROM rooms r ORDER BY r.created_at DESC LIMIT 200`,
     )
     return rows
   }
@@ -172,8 +186,8 @@ export class RoomsService {
   async listRecent(deviceId: string) {
     const [rows] = await this.db.query<RowDataPacket[]>(
       `SELECT room_slug AS slug, room_label AS label, last_seen_at AS lastSeenAt
-       FROM recent_rooms WHERE device_id = ? ORDER BY last_seen_at DESC LIMIT ?`,
-      [deviceId, RECENT_LIMIT],
+       FROM recent_rooms WHERE device_id = ? ORDER BY last_seen_at DESC LIMIT 1`,
+      [deviceId],
     )
     return rows.map((r) => ({
       slug: r.slug,
