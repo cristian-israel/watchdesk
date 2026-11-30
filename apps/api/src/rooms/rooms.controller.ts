@@ -264,6 +264,12 @@ export class RoomsController {
     if ('atCap' in result) {
       throw new HttpException('Sala já no teto de 24 horas; não dá para estender.', 409)
     }
+    if ('tooEarly' in result) {
+      throw new HttpException(
+        'Só é possível aumentar o tempo quando faltarem 5 minutos ou menos.',
+        409,
+      )
+    }
     const summary = this.rooms.roomSummary(result.row)
     const rt = this.live.ensure(result.row)
     rt.expiresAt = summary.expiresAt

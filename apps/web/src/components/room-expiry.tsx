@@ -29,7 +29,7 @@ export function RoomExpiryCountdown({
   const remainingMs = Math.max(0, end - now)
   const urgent = remainingMs > 0 && remainingMs <= 60_000
   const gone = remainingMs <= 0
-  const ext = roomExtendInfo({ createdAt, expiresAt })
+  const ext = roomExtendInfo({ createdAt, expiresAt }, 30, now)
 
   return (
     <span className="inline-flex items-center gap-1.5">

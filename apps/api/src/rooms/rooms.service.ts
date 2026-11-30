@@ -338,6 +338,11 @@ export class RoomsService {
       return { atCap: true as const }
     }
 
+    const remainingMs = currentExp - Date.now()
+    if (remainingMs > 5 * 60_000) {
+      return { tooEarly: true as const }
+    }
+
     const addMinutes = clampTtlMinutes(addMinutesRaw, TTL_DEFAULT_MINUTES)
     const next = Math.min(currentExp + addMinutes * 60_000, hardCap)
     const nextDate = new Date(next)

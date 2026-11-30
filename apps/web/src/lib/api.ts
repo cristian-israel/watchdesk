@@ -122,22 +122,32 @@ export function roomProgress(room: Pick<DeviceRoom, 'createdAt' | 'expiresAt'>) 
 
 export const ROOM_MAX_TTL_MS = 24 * 60 * 60 * 1000
 
+export const ROOM_EXTEND_WINDOW_MS = 5 * 60_000
+
 export function roomExtendInfo(
   room: { createdAt?: string | null; expiresAt?: string | null },
   stepMinutes = 30,
+  now = Date.now(),
 ) {
-  if (!room.createdAt || !room.expiresAt) {
-    return { canExtend: true, addMinutes: stepMinutes, atCap: false }
+  if (!room.expiresAt) {
+    return { canExtend: false, addMinutes: 0, atCap: false, tooEarly: false }
+  }
+  const exp = new Date(room.expiresAt).getTime()
+  const remainingMs = exp - now
+  if (remainingMs > ROOM_EXTEND_WINDOW_MS) {
+    return { canExtend: false, addMinutes: 0, atCap: false, tooEarly: true }
+  }
+  if (!room.createdAt) {
+    return { canExtend: true, addMinutes: stepMinutes, atCap: false, tooEarly: false }
   }
   const hardCap = new Date(room.createdAt).getTime() + ROOM_MAX_TTL_MS
-  const exp = new Date(room.expiresAt).getTime()
   const remainingCapMs = Math.max(0, hardCap - exp)
   if (remainingCapMs <= 0) {
-    return { canExtend: false, addMinutes: 0, atCap: true }
+    return { canExtend: false, addMinutes: 0, atCap: true, tooEarly: false }
   }
   const maxAddMinutes = Math.ceil(remainingCapMs / 60_000)
   const addMinutes = Math.min(stepMinutes, maxAddMinutes)
-  return { canExtend: true, addMinutes, atCap: false }
+  return { canExtend: true, addMinutes, atCap: false, tooEarly: false }
 }
 
 export function formatRemaining(ms: number) {
