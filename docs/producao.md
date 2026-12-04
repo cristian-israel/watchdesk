@@ -22,7 +22,7 @@ O alias reescreve `Host` para o `FRONTIER_ALIAS`, manda `X-Forwarded-Host` com o
 ```text
 VPS
   prod-hub/                 ← túnel + rede Docker frontier
-  {produto}/                ← /opt/watchdesk
+  {produto}-{cliente}/      ← uma pasta = uma instalação (ex. /opt/watchdesk-cliente)
       compose.yaml
       .env
       caddy/
@@ -31,7 +31,7 @@ VPS
       site/
 ```
 
-Contrato compartilhado com o Keeptime: túnel só no prod-hub; Caddy em `frontier` (ou `local`) com `FRONTIER_ALIAS` e `DOMAIN=http://<FRONTIER_ALIAS>`; blue/green fora do `COMPOSE_PROFILES`; scripts `subir.sh` e `atualizar-*.sh`.
+Contrato compartilhado com o Keeptime: túnel só no prod-hub; Caddy em `frontier` (ou `local`) com `FRONTIER_ALIAS` e `DOMAIN=http://<FRONTIER_ALIAS>`; blue/green fora do `COMPOSE_PROFILES`; scripts `subir.sh` e `atualizar-*.sh`. Instalações novas: `COMPOSE_PROJECT_NAME` = `FRONTIER_ALIAS` = `{produto}-{cliente}`; papel extra no **sufixo** (`-api`), nunca prefixo `api-`.
 
 ## Peculiaridades deste produto
 
