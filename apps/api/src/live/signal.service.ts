@@ -138,8 +138,14 @@ export class SignalService {
       return
     }
 
-    if (session.role === 'viewer' && !roomRow.active) {
-      wsSend(ws, { type: 'error', message: 'Sala desativada.' })
+    if (!this.rooms.isRoomJoinable(roomRow)) {
+      const isEnded = roomRow.status === 'ended'
+      const reason = isEnded ? 'ended' : 'expired'
+      const message = isEnded ? 'Sala encerrada.' : 'Sala expirada.'
+      if (roomRow.status === 'active') {
+        await this.rooms.setStatus(roomRow, 'expired', 'Sala expirada.')
+      }
+      wsSend(ws, { type: 'room_closed', reason, message })
       ws.close()
       return
     }

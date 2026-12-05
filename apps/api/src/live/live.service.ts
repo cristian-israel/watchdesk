@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import {
   broadcastRoom,
+  closeRoom,
   demoteHostToViewer,
   ensureLive,
   kickRole,
@@ -9,7 +10,6 @@ import {
   type LiveClient,
   type RoomRow,
   type RuntimeRoom,
-  wsSend,
 } from './live-room'
 
 @Injectable()
@@ -24,20 +24,10 @@ export class LiveService {
     return this.rooms.get(slug)
   }
 
-  drop(slug: string, message: string) {
+  drop(slug: string, message: string, reason: 'expired' | 'ended' = 'ended') {
     const rt = this.rooms.get(slug)
     if (!rt) return
-    const closeOne = (client: LiveClient) => {
-      try {
-        wsSend(client.ws, { type: 'error', message })
-        client.ws.close?.()
-      } catch {
-        /* ok */
-      }
-    }
-    if (rt.host) closeOne(rt.host)
-    for (const viewer of rt.viewers.values()) closeOne(viewer)
-    for (const pending of rt.pending.values()) closeOne(pending)
+    closeRoom(rt, reason, message)
     this.rooms.delete(slug)
   }
 

@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 import {
+  Bell,
   Check,
   Copy,
   Headphones,
@@ -47,6 +48,12 @@ import {
   type ChatFeedItem,
 } from '@/lib/chat-feed'
 import { RoomExpiryCountdown } from '@/components/room-expiry'
+import { RoomExpiryAlertDialog } from '@/components/room-expiry-alert'
+import {
+  getSystemNotificationPermission,
+  requestSystemNotificationPermission,
+  type SystemNotificationPermission,
+} from '@/lib/system-notifications'
 import { viewerInviteUrl } from '@/lib/room'
 import { useProfile } from '@/shell/profile'
 import { useSignal } from '@/lib/use-signal'
@@ -131,6 +138,9 @@ export function HostPage() {
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
   const [createdAt, setCreatedAt] = useState<string | null>(null)
   const [extending, setExtending] = useState(false)
+  const [notifPermission, setNotifPermission] = useState<SystemNotificationPermission>(() =>
+    getSystemNotificationPermission(),
+  )
   const [side, setSide] = useState<SidePanel>('closed')
   const [sideWidth, setSideWidth] = useState(readSideWidth)
   const [audioOutputId, setAudioOutputId] = useState(() => readAudioOutputId())
@@ -222,6 +232,25 @@ export function HostPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room])
+
+  useEffect(() => {
+    if (!panel) return
+    const current = getSystemNotificationPermission()
+    setNotifPermission(current)
+    if (current === 'default') {
+      void requestSystemNotificationPermission().then(setNotifPermission)
+    }
+  }, [panel])
+
+  async function enableSystemNotifications() {
+    const perm = await requestSystemNotificationPermission()
+    setNotifPermission(perm)
+    if (perm === 'granted') {
+      toast.success('Notificações do sistema ativadas')
+    } else if (perm === 'denied') {
+      toast.error('Notificações bloqueadas no navegador')
+    }
+  }
 
   function syncVoiceMembers(members: RosterMember[]) {
     voiceRef.current?.setMembers(members.map((m) => m.peerId))
@@ -325,6 +354,21 @@ export function HostPage() {
     }
     if (msg.type === 'error') {
       toast.error(msg.message, { id: msg.message })
+      return
+    }
+    if (msg.type === 'room_closed') {
+      toast.error(msg.message, { id: msg.message })
+      screenRef.current?.teardown()
+      clearRemoteTiles()
+      setShares(new Map())
+      setLocalShareCount(0)
+      voiceRef.current?.teardown()
+      setActive(false)
+      setDenied(msg.message)
+      panelRef.current = false
+      setPanel(false)
+      void api('/api/logout', { method: 'POST' })
+      void refresh()
       return
     }
     if (msg.type === 'role_changed') {
@@ -750,6 +794,19 @@ export function HostPage() {
           </p>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
+          {notifPermission === 'default' ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5 bg-background/80 backdrop-blur-sm"
+              title="Ativar notificações do sistema para aviso de expiração"
+              onClick={() => void enableSystemNotifications()}
+            >
+              <Bell className="size-3.5" />
+              <span className="hidden sm:inline">Alertas</span>
+            </Button>
+          ) : null}
           {pending.length ? (
             <Button
               type="button"
@@ -1328,6 +1385,15 @@ export function HostPage() {
           sendRef.current({ type: 'chat', body, imageData })
           setSide('chat')
         }}
+      />
+
+      <RoomExpiryAlertDialog
+        enabled={panel}
+        roomSlug={room}
+        expiresAt={expiresAt}
+        createdAt={createdAt || owned?.createdAt}
+        extending={extending}
+        onExtend={estenderTempo}
       />
     </div>
   )

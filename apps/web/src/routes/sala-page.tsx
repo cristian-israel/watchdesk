@@ -393,6 +393,13 @@ export function SalaPage() {
       toast.error(msg.message, { id: msg.message })
       return
     }
+    if (msg.type === 'room_closed') {
+      toast.error(msg.message, { id: msg.message })
+      setRoomActive(false)
+      setDenied(msg.message)
+      void leave()
+      return
+    }
     if (msg.type === 'auth_changed') {
       toast.error(msg.message, { id: msg.message })
       void leave()

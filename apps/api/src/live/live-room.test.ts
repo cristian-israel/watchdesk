@@ -7,6 +7,7 @@ import {
   canRelayScreen,
   canRelaySignal,
   claimSlot,
+  closeRoom,
   createTestRoom,
   denyPending,
   detachClient,
@@ -430,5 +431,67 @@ describe('live-room kickViewer', () => {
     assert.equal(room.slotOwners.get(1), 'h1')
     assert.equal((targetWs.msgs[0] as { type?: string })?.type, 'auth_changed')
     assert.equal(targetWs.readyState, 3)
+  })
+})
+
+describe('live-room closeRoom', () => {
+  it('envia room_closed, fecha sockets e limpa todos os participantes da sala', () => {
+    const room = createTestRoom()
+    const hostWs = mockWs()
+    const viewerWs = mockWs()
+    const pendingWs = mockWs()
+
+    const host = testClient({
+      ws: hostWs,
+      peerId: 'h1',
+      role: 'host',
+      roomSlug: 'test',
+      displayName: 'Host',
+    })
+    const viewer = testClient({
+      ws: viewerWs,
+      peerId: 'v1',
+      role: 'viewer',
+      roomSlug: 'test',
+      displayName: 'Viewer',
+      deviceId: 'd1',
+    })
+    const pending = testClient({
+      ws: pendingWs,
+      peerId: 'p1',
+      role: 'pending',
+      roomSlug: 'test',
+      displayName: 'Pending',
+    })
+    hostWs.watchdeskClient = host
+    viewerWs.watchdeskClient = viewer
+    pendingWs.watchdeskClient = pending
+
+    room.host = host
+    room.viewers.set('v1', viewer)
+    room.pending.set('p1', pending)
+    room.admittedDevices.add('d1')
+    room.screenAllowed.add('v1')
+    room.slotOwners.set(0, 'h1')
+
+    closeRoom(room, 'expired', 'Sala expirada.')
+
+    assert.equal(room.active, false)
+    assert.equal(room.host, null)
+    assert.equal(room.viewers.size, 0)
+    assert.equal(room.pending.size, 0)
+    assert.equal(room.slotOwners.size, 0)
+    assert.equal(room.screenAllowed.size, 0)
+    assert.equal(room.admittedDevices.size, 0)
+
+    for (const ws of [hostWs, viewerWs, pendingWs]) {
+      assert.deepEqual(ws.msgs[0], {
+        type: 'room_closed',
+        reason: 'expired',
+        message: 'Sala expirada.',
+      })
+      assert.equal(ws.watchdeskClient, null)
+      assert.equal(ws.readyState, 3)
+    }
   })
 })

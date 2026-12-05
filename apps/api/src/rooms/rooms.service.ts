@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
 import type { ResultSetHeader, RowDataPacket } from 'mysql2'
 import {
   RECENT_LIMIT,
@@ -44,13 +44,34 @@ export type RoomRow = RowDataPacket & {
   designated_display_name: string | null
 }
 
+const EXPIRY_SWEEP_MS = 5_000
+
 @Injectable()
-export class RoomsService {
+export class RoomsService implements OnModuleInit, OnModuleDestroy {
+  private sweepTimer: ReturnType<typeof setInterval> | null = null
+  private expiring = false
+
   constructor(
     private readonly db: DatabaseService,
     private readonly live: LiveService,
     private readonly sessions: SessionsService,
   ) {}
+
+  onModuleInit() {
+    this.sweepTimer = setInterval(() => {
+      void this.expireDueRooms().catch((err) => {
+        console.error('expireDueRooms', err)
+      })
+    }, EXPIRY_SWEEP_MS)
+    this.sweepTimer.unref?.()
+  }
+
+  onModuleDestroy() {
+    if (this.sweepTimer) {
+      clearInterval(this.sweepTimer)
+      this.sweepTimer = null
+    }
+  }
 
   roomSummary(row: RoomRow, opts?: { includeControllerPassword?: boolean; controllerPassword?: string }) {
     const expiresAt = row.expires_at
@@ -209,12 +230,18 @@ export class RoomsService {
   }
 
   async expireDueRooms() {
-    const [rows] = await this.db.query<RoomRow[]>(
-      `SELECT * FROM rooms
-       WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP(3)`,
-    )
-    for (const row of rows) {
-      await this.setStatus(row, 'expired', 'Sala expirada.')
+    if (this.expiring) return
+    this.expiring = true
+    try {
+      const [rows] = await this.db.query<RoomRow[]>(
+        `SELECT * FROM rooms
+         WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP(3)`,
+      )
+      for (const row of rows) {
+        await this.setStatus(row, 'expired', 'Sala expirada.')
+      }
+    } finally {
+      this.expiring = false
     }
   }
 
@@ -224,7 +251,8 @@ export class RoomsService {
         designated_device_id = NULL, designated_display_name = NULL WHERE id = ?`,
       [status, row.id],
     )
-    this.live.drop(row.slug, reason)
+    await this.sessions.deleteByRoom(row.id)
+    this.live.drop(row.slug, reason, status)
   }
 
   async createRoom(

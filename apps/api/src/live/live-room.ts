@@ -519,6 +519,32 @@ export function kickRole(room: RuntimeRoom, role: string, reason: string) {
   }
 }
 
+export function closeRoom(
+  room: RuntimeRoom,
+  reason: 'expired' | 'ended',
+  message: string,
+) {
+  const closeOne = (client: LiveClient) => {
+    try {
+      wsSend(client.ws, { type: 'room_closed', reason, message })
+      client.ws.watchdeskClient = null
+      client.ws.close?.()
+    } catch {
+      /* ok */
+    }
+  }
+  if (room.host) closeOne(room.host)
+  for (const viewer of room.viewers.values()) closeOne(viewer)
+  for (const pending of room.pending.values()) closeOne(pending)
+  room.active = false
+  room.host = null
+  room.viewers.clear()
+  room.pending.clear()
+  room.slotOwners.clear()
+  room.screenAllowed.clear()
+  room.admittedDevices.clear()
+}
+
 export function createTestRoom(slug = 'test'): RuntimeRoom {
   return {
     slug,
@@ -553,6 +579,7 @@ export function mockWs() {
   return {
     readyState: 1,
     msgs,
+    watchdeskClient: null as LiveClient | null,
     send(raw: string) {
       msgs.push(JSON.parse(String(raw)))
     },

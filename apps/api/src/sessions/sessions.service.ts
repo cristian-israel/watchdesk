@@ -61,7 +61,10 @@ export class SessionsService {
               r.created_at AS room_created_at
        FROM sessions s
        JOIN rooms r ON r.id = s.room_id
-       WHERE s.id = ? AND s.expires_at > UTC_TIMESTAMP(3)
+       WHERE s.id = ?
+         AND s.expires_at > UTC_TIMESTAMP(3)
+         AND r.status = 'active'
+         AND (r.expires_at IS NULL OR r.expires_at > UTC_TIMESTAMP(3))
        LIMIT 1`,
       [token],
     )
@@ -71,6 +74,10 @@ export class SessionsService {
   async delete(token: string | undefined) {
     if (!token) return
     await this.db.query('DELETE FROM sessions WHERE id = ?', [token])
+  }
+
+  async deleteByRoom(roomId: number) {
+    await this.db.query('DELETE FROM sessions WHERE room_id = ?', [roomId])
   }
 
   async deleteByRole(roomId: number, role: string, exceptId: string | null = null) {

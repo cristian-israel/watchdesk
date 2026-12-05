@@ -33,6 +33,7 @@ export function useSignal(
       clientRef.current = client
       client.onMessage = (msg) => {
         if (msg.type === 'welcome') welcomedRef.current = true
+        if (msg.type === 'room_closed') welcomedRef.current = false
         onMessageRef.current(msg)
       }
       client.onClose = () => {

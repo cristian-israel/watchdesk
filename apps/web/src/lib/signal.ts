@@ -64,6 +64,7 @@ export type SignalInbound =
       admitStatus?: 'pending' | 'admitted'
     }
   | { type: 'error'; message: string }
+  | { type: 'room_closed'; reason: 'expired' | 'ended'; message: string }
   | { type: 'viewer_joined'; peerId: string; displayName: string }
   | { type: 'viewer_left'; peerId: string; displayName?: string }
   | { type: 'host_joined'; peerId: string; displayName: string }
