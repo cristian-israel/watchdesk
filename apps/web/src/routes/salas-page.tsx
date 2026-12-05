@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import {
   apiOrThrow,
   formatRemaining,
+  ROOM_EXTEND_STEP_MINUTES,
   roomExtendInfo,
   roomProgress,
   type DeviceRoom,
@@ -124,7 +125,7 @@ export function SalasPage() {
     })
   }
 
-  async function estender(slug: string, minutes = 30) {
+  async function estender(slug: string, minutes = ROOM_EXTEND_STEP_MINUTES) {
     await action.run({ pending: 'Estendendo…', success: 'Tempo atualizado' }, async () => {
       await apiOrThrow(`/api/rooms/${encodeURIComponent(slug)}/extend`, {
         method: 'POST',

@@ -371,7 +371,7 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
       return { tooEarly: true as const }
     }
 
-    const addMinutes = clampTtlMinutes(addMinutesRaw, TTL_DEFAULT_MINUTES)
+    const addMinutes = Math.min(10, clampTtlMinutes(addMinutesRaw, 10))
     const next = Math.min(currentExp + addMinutes * 60_000, hardCap)
     const nextDate = new Date(next)
     await this.db.query('UPDATE rooms SET expires_at = ? WHERE id = ?', [nextDate, row.id])

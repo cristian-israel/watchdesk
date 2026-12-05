@@ -89,11 +89,11 @@ describe('RoomExpiryAlertDialog', () => {
     expect(screen.getByText('Sala expirando em breve')).toBeInTheDocument()
     expect(MockNotification.instances).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Estender +30 min' }))
-    expect(onExtend).toHaveBeenCalledWith(30)
+    fireEvent.click(screen.getByRole('button', { name: 'Estender +10 min' }))
+    expect(onExtend).toHaveBeenCalledWith(10)
 
-    // Atualiza expiresAt para +30 minutos (fora da janela de 2 minutos)
-    const nextExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString()
+    // Atualiza expiresAt para +10 minutos (fora da janela de 2 minutos)
+    const nextExpiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
     rerender(
       <RoomExpiryAlertDialog
         enabled
@@ -108,7 +108,7 @@ describe('RoomExpiryAlertDialog', () => {
 
     // Avança até faltar menos de 2 minutos para o novo prazo
     act(() => {
-      vi.advanceTimersByTime(28 * 60_000 + 2_000)
+      vi.advanceTimersByTime(8 * 60_000 + 2_000)
     })
 
     expect(screen.getByText('Sala expirando em breve')).toBeInTheDocument()

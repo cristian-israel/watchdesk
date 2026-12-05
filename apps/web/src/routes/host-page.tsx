@@ -37,7 +37,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { api, apiOrThrow, type JoinMode, type SessionInfo } from '@/lib/api'
+import { ROOM_EXTEND_STEP_MINUTES, api, apiOrThrow, type JoinMode, type SessionInfo } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import {
   appendMessage,
@@ -256,7 +256,7 @@ export function HostPage() {
     voiceRef.current?.setMembers(members.map((m) => m.peerId))
   }
 
-  async function estenderTempo(minutes = 30) {
+  async function estenderTempo(minutes = ROOM_EXTEND_STEP_MINUTES) {
     if (extending) return
     setExtending(true)
     try {

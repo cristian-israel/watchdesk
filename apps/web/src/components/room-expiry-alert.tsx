@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { formatRemaining, roomExtendInfo } from '@/lib/api'
+import { ROOM_EXTEND_STEP_MINUTES, formatRemaining, roomExtendInfo } from '@/lib/api'
 import { sendSystemNotification } from '@/lib/system-notifications'
 
 export const ROOM_EXPIRY_WARNING_MS = 2 * 60_000
@@ -98,7 +98,7 @@ export function RoomExpiryAlertDialog({
 
   const end = new Date(expiresAt).getTime()
   const remainingMs = Math.max(0, end - now)
-  const ext = roomExtendInfo({ createdAt, expiresAt }, 30, now)
+  const ext = roomExtendInfo({ createdAt, expiresAt }, ROOM_EXTEND_STEP_MINUTES, now)
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>

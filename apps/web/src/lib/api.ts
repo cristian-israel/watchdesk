@@ -124,9 +124,11 @@ export const ROOM_MAX_TTL_MS = 24 * 60 * 60 * 1000
 
 export const ROOM_EXTEND_WINDOW_MS = 5 * 60_000
 
+export const ROOM_EXTEND_STEP_MINUTES = 10
+
 export function roomExtendInfo(
   room: { createdAt?: string | null; expiresAt?: string | null },
-  stepMinutes = 30,
+  stepMinutes = ROOM_EXTEND_STEP_MINUTES,
   now = Date.now(),
 ) {
   if (!room.expiresAt) {
